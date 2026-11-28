@@ -3,13 +3,15 @@ import { Bookmark, MapPin, Plus, Trash2, LoaderCircle } from 'lucide-react'
 import { deleteLocation, getLocations, saveLocation } from '../services/locationService'
 import { useMap } from '../context/MapContext'
 import { geocodeCity } from '../services/geocodingService'
+import LocationAutocomplete from '../components/common/LocationAutocomplete'
 
 export default function SavedLocationsPage() {
-  const { setMapState } = useMap()
+  const { mapState, setMapState } = useMap()
   const [locations, setLocations] = useState([])
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState('')
   const [form, setForm] = useState({ name: '', city: '' })
+  const [selectedPlace, setSelectedPlace] = useState(null)
 
   async function loadLocations() {
     setIsLoading(true)
@@ -42,13 +44,19 @@ export default function SavedLocationsPage() {
     setIsLoading(true)
     setError('')
     try {
-      const location = await geocodeCity(form.city)
+      const [biasLat, biasLon] = mapState.mapCenter || []
+      const target =
+        selectedPlace && (selectedPlace.label === form.city || selectedPlace.name === form.city)
+          ? selectedPlace
+          : form.city
+      const location = await geocodeCity(target, { lat: biasLat, lon: biasLon })
       await saveLocation({
         name: form.name.trim(),
         latitude: location.latitude,
         longitude: location.longitude,
       })
       setForm({ name: '', city: '' })
+      setSelectedPlace(null)
       await loadLocations()
     } catch (requestError) {
       setError(requestError.message || 'Unable to save location.')
@@ -90,14 +98,36 @@ export default function SavedLocationsPage() {
           <div><span>Persistence</span><strong>Saved locations</strong></div>
         </div>
         <form onSubmit={addLocation}>
-          <input name="name" value={form.name} onChange={updateField} placeholder="Saved location name" aria-label="Saved location name" />
-          <input name="city" value={form.city} onChange={updateField} placeholder="City" aria-label="City" autoComplete="address-level2" />
+          <input name="name" value={form.name} onChange={updateField} placeholder="Saved location name (e.g. Office)" aria-label="Saved location name" />
+          <LocationAutocomplete
+            name="city"
+            value={form.city}
+            onChange={(value) => {
+              setForm((current) => ({ ...current, city: value }))
+              if (!value) setSelectedPlace(null)
+            }}
+            onSelect={(place) => {
+              setSelectedPlace(place)
+              if (place) {
+                setForm((current) => ({
+                  ...current,
+                  name: current.name.trim() ? current.name : place.name,
+                }))
+              }
+            }}
+            placeholder="Search address, landmark, or city"
+            ariaLabel="Location"
+            biasLat={mapState.mapCenter?.[0]}
+            biasLon={mapState.mapCenter?.[1]}
+            allowCurrentLocation
+            disabled={isLoading}
+          />
           <button type="submit" disabled={isLoading}>
             {isLoading ? <LoaderCircle className="spin" size={16} /> : <Plus size={16} />}
             Save location
           </button>
         </form>
-        <p className="geocoding-note">Enter a city; its coordinates are resolved automatically.</p>
+        <p className="geocoding-note">Pick an exact place, landmark, or address; coordinates are resolved automatically.</p>
       </section>
 
       <section className="saved-location-list">

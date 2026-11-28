@@ -28,6 +28,7 @@ def app(tmp_path):
             "GEMINI_MODEL": "gemini-3.5-flash",
             "TOMTOM_API_KEY": "",
             "CHAT_STORAGE_DIR": str(tmp_path / "chat_logs"),
+            "USER_MEMORY_DIR": str(tmp_path / "user_memory"),
         },
     )
     with flask_app.app_context():

@@ -96,6 +96,7 @@ def extract_intent(
     history: list[dict[str, str]],
     context: dict[str, Any],
     current_iso_time: str,
+    user_memory: str = "",
 ) -> ExtractedIntent:
     """Stage 1: Extract validated structured intent from a natural-language user message."""
     system_prompt = (
@@ -112,7 +113,7 @@ def extract_intent(
         '  "requires_traffic": boolean,\n'
         '  "map_controls": {\n'
         '    "open_map": boolean or null,\n'
-        '    "style": "standard" | "satellite" | "terrain" | "dark" | null,\n'
+        '    "style": "standard" | "satellite" | "terrain" | null,\n'
         '    "activate_layers": array of "rainfall" | "temperature" | "wind" | "traffic" | "risk",\n'
         '    "deactivate_layers": array of "rainfall" | "temperature" | "wind" | "traffic" | "risk",\n'
         '    "fit_route": boolean,\n'
@@ -128,11 +129,14 @@ def extract_intent(
         "- Resolve relative dates like 'today', 'tomorrow', '8 AM' against the provided current_local_time and preserve its timezone offset.\n"
         "- If the user asks about traveling between two places (e.g. 'Can I travel from A to B...'), use ROUTE_WEATHER_ANALYSIS and set requires_weather_analysis=true.\n"
         "- If the user asks to show/hide layers, switch map style, open/close map, zoom, or fit route, use MAP_CONTROL.\n"
-        "- If required source or destination for a route is missing and not inferable from context, set needs_clarification=true with a short clarification_question."
+        "- If the user says 'my location', 'current location', 'my area', or 'here', set location/source to null—never put 'current location' or 'my location' as a literal place string.\n"
+        "- Recall saved user_memory (such as home city, preferred departure times, or travel notes) whenever the user omits them so you do not ask repeatedly.\n"
+        "- If required source or destination for a route is missing and not inferable from context or user_memory, set needs_clarification=true with a short clarification_question."
     )
 
     prompt_payload = {
         "current_local_time": current_iso_time,
+        "user_memory": user_memory,
         "ui_context": context,
         "recent_history": history[-6:],
         "user_message": message,
@@ -160,6 +164,7 @@ def generate_reply(
     intent_name: str,
     verified_data: dict[str, Any],
     history: list[dict[str, str]],
+    user_memory: str = "",
 ) -> str:
     """Stage 2: Generate a concise natural-language reply strictly grounded in verified Python data."""
     system_prompt = (
@@ -167,6 +172,9 @@ def generate_reply(
         "Rules:\n"
         "- Base every temperature, wind speed, rain probability, distance, duration, ETA, traffic status, and risk score strictly on the provided verified_data JSON.\n"
         "- Never invent measurements, coordinates, or provider statuses.\n"
+        "- Respect user_memory preferences when present without asking the user to repeat them.\n"
+        "- If verified_data includes \"time_notice\", include that exact note (\"Showing current data, enter date and time for exact details\") in your response.\n"
+        "- If verified_data includes \"forecast_for_target_time\", report the conditions specifically for that requested date and time.\n"
         "- Clearly mention if any provider (like traffic) is unavailable.\n"
         "- Note that risk scores are prototype travel estimates, not official weather warnings.\n"
         "- Keep the reply clear, practical, and concise (2-5 sentences)."
@@ -174,6 +182,7 @@ def generate_reply(
 
     prompt_payload = {
         "intent": intent_name,
+        "user_memory": user_memory,
         "recent_history": history[-6:],
         "user_message": user_message,
         "verified_data": verified_data,

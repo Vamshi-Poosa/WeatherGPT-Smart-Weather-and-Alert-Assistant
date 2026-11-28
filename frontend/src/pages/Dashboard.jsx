@@ -14,18 +14,32 @@ export default function Dashboard() {
   const [analysis, setAnalysis] = useState(null)
   const [analysisLoading, setAnalysisLoading] = useState(false)
   const [analysisError, setAnalysisError] = useState('')
+  const [timeNotice, setTimeNotice] = useState('')
 
   async function searchRoute(payload) {
     setIsLoading(true)
     setError('')
     setAnalysis(null)
+    setAnalysisError('')
+    setTimeNotice('')
 
     try {
-      const result = await generateRoute(payload)
+      const apiPayload = {
+        source: payload.source,
+        destination: payload.destination,
+        alternatives: payload.alternatives,
+        ...(payload.departure_time ? { departure_time: payload.departure_time } : {}),
+      }
+      const result = await generateRoute(apiPayload)
       const routes = result.data?.routes || []
       if (!routes.length) {
         setError('The routing provider did not return any route.')
         return
+      }
+
+      const effectiveDepartureTime = result.data?.departure_time || payload.departure_time
+      if (payload.usingCurrentTime || result.data?.using_current_time) {
+        setTimeNotice(result.data?.notice || 'Showing current data, enter date and time for exact details')
       }
 
       const primaryRoute = routes.find((route) => route.is_primary) || routes[0]
@@ -46,7 +60,7 @@ export default function Dashboard() {
         try {
           const analysisResult = await analyzeRouteWeather({
             route_id: primaryRoute.route_id,
-            departure_time: payload.departure_time,
+            ...(effectiveDepartureTime ? { departure_time: effectiveDepartureTime } : {}),
             duration_minutes: primaryRoute.duration_minutes,
             coordinates,
           })
@@ -81,6 +95,7 @@ export default function Dashboard() {
     <div className="dashboard-route-layout">
       <RouteSearch onSearch={searchRoute} isLoading={isLoading} />
       <div className="dashboard-route-results">
+        {timeNotice && <p className="current-data-notice" role="status">{timeNotice}</p>}
         {error && <p className="route-error" role="alert">{error}</p>}
         {mapState.selectedRoute ? (
           <>

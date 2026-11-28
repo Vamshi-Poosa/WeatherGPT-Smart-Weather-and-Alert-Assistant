@@ -97,6 +97,9 @@ class Config:
     CHAT_STORAGE_DIR = os.getenv(
         "CHAT_STORAGE_DIR", str(BACKEND_DIR / "storage" / "chat_logs")
     )
+    USER_MEMORY_DIR = os.getenv(
+        "USER_MEMORY_DIR", str(BACKEND_DIR / "storage" / "user_memory")
+    )
     MAX_CONTENT_LENGTH = _as_int("MAX_CONTENT_LENGTH", 1024 * 1024)  # 1 MB
     ENABLE_SCHEDULER = False
 

@@ -7,7 +7,9 @@ import {
   getAlerts,
   updateAlert,
 } from '../services/alertService'
+import { useMap } from '../context/MapContext'
 import { geocodeCity } from '../services/geocodingService'
+import LocationAutocomplete from '../components/common/LocationAutocomplete'
 
 const initialForm = {
   name: '',
@@ -25,9 +27,11 @@ function thresholdValid(type, threshold) {
 }
 
 export default function AlertsPage() {
+  const { mapState } = useMap()
   const [alerts, setAlerts] = useState([])
   const [history, setHistory] = useState([])
   const [form, setForm] = useState(initialForm)
+  const [selectedPlace, setSelectedPlace] = useState(null)
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState('')
 
@@ -73,7 +77,12 @@ export default function AlertsPage() {
     setIsLoading(true)
     setError('')
     try {
-      const location = await geocodeCity(form.city)
+      const [biasLat, biasLon] = mapState.mapCenter || []
+      const target =
+        selectedPlace && (selectedPlace.label === form.city || selectedPlace.name === form.city)
+          ? selectedPlace
+          : form.city
+      const location = await geocodeCity(target, { lat: biasLat, lon: biasLon })
       await createAlert({
         name: form.name.trim(),
         latitude: location.latitude,
@@ -83,6 +92,7 @@ export default function AlertsPage() {
         enabled: form.enabled,
       })
       setForm(initialForm)
+      setSelectedPlace(null)
       await loadAlerts()
     } catch (requestError) {
       setError(requestError.message || 'Unable to create alert.')
@@ -127,7 +137,21 @@ export default function AlertsPage() {
         </div>
         <form className="alert-form" onSubmit={addAlert}>
           <input name="name" value={form.name} onChange={updateField} placeholder="Alert name" aria-label="Alert name" />
-          <input name="city" value={form.city} onChange={updateField} placeholder="City" aria-label="City" autoComplete="address-level2" />
+          <LocationAutocomplete
+            name="city"
+            value={form.city}
+            onChange={(value) => {
+              setForm((current) => ({ ...current, city: value }))
+              if (!value) setSelectedPlace(null)
+            }}
+            onSelect={setSelectedPlace}
+            placeholder="Location, landmark, or city"
+            ariaLabel="Alert location"
+            biasLat={mapState.mapCenter?.[0]}
+            biasLon={mapState.mapCenter?.[1]}
+            allowCurrentLocation
+            disabled={isLoading}
+          />
           <select name="alert_type" value={form.alert_type} onChange={updateField} aria-label="Alert type">
             <option value="RAIN">Heavy rainfall</option>
             <option value="TEMPERATURE">High temperature</option>

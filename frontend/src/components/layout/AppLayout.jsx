@@ -4,12 +4,6 @@ import Sidebar from './Sidebar'
 import Header from './Header'
 import ChatPanel from './ChatPanel'
 import MapView from '../map/MapView'
-import Dashboard from '../../pages/Dashboard'
-import WeatherPage from '../../pages/WeatherPage'
-import AlertsPage from '../../pages/AlertsPage'
-import SettingsPage from '../../pages/SettingsPage'
-import SavedLocationsPage from '../../pages/SavedLocationsPage'
-import NavigationPage from '../../pages/NavigationPage'
 
 const routeTitles = {
   '/app': 'dashboard',
@@ -33,6 +27,9 @@ export default function AppLayout() {
           title={currentPage}
           onOpenChat={() => setMobileChatOpen(true)}
         />
+        <section className="page-region" aria-label={`${currentPage} panel`}>
+          <Outlet />
+        </section>
         <div className="workspace-body">
           <section className="map-region" aria-label="Map workspace">
             <MapView />
@@ -49,9 +46,6 @@ export default function AppLayout() {
             <ChatPanel onQuerySubmitted={() => setMobileChatOpen(false)} />
           </aside>
         </div>
-        <section className="page-region" aria-label={`${currentPage} panel`}>
-          <Outlet />
-        </section>
       </main>
     </div>
   )

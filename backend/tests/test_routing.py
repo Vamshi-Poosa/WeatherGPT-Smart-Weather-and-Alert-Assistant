@@ -90,3 +90,35 @@ def test_generate_route_provider_failure(client, mocker):
     )
     assert res.status_code == 502
     assert res.get_json()["error"]["code"] == "ROUTING_PROVIDER_UNAVAILABLE"
+
+
+def test_generate_route_optional_departure_uses_current_data_notice(client, mocker):
+    mock_get = mocker.patch("app.services.routing_service.requests.get")
+    osrm_resp = mocker.MagicMock()
+    osrm_resp.json.return_value = {
+        "code": "Ok",
+        "routes": [
+            {
+                "distance": 120000.0,
+                "duration": 7200.0,
+                "geometry": {
+                    "type": "LineString",
+                    "coordinates": [[78.4867, 17.385], [79.5, 17.0], [80.648, 16.5062]],
+                },
+            }
+        ],
+    }
+    mock_get.return_value = osrm_resp
+
+    res = client.post(
+        "/api/routes/generate",
+        json={
+            "source": {"name": "Hyderabad", "latitude": 17.385, "longitude": 78.4867},
+            "destination": {"name": "Vijayawada", "latitude": 16.5062, "longitude": 80.648},
+        },
+    )
+    assert res.status_code == 200
+    data = res.get_json()["data"]
+    assert data["using_current_time"] is True
+    assert data["notice"] == "Showing current data, enter date and time for exact details"
+    assert len(data["routes"]) == 1

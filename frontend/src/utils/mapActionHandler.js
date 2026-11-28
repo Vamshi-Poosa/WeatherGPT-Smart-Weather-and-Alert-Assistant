@@ -20,8 +20,8 @@ export function validateMapAction(action) {
 
   switch (action.type) {
     case 'SET_MAP_STYLE':
-      if (!['standard', 'satellite', 'terrain', 'dark'].includes(action.payload.style)) {
-        return 'Map style must be standard, satellite, terrain, or dark.'
+      if (!['standard', 'satellite', 'terrain'].includes(action.payload.style)) {
+        return 'Map style must be standard, satellite, or terrain.'
       }
       break
     case 'ACTIVATE_LAYER':

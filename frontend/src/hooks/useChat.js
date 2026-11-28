@@ -7,6 +7,29 @@ import {
   clearChatHistory,
 } from '../services/chatService'
 import { executeMapActions } from '../utils/mapActionHandler'
+import { isValidCoordinate } from '../utils/coordinates'
+
+function resolveBrowserLocation(timeoutMs = 4000) {
+  return new Promise((resolve) => {
+    if (typeof navigator === 'undefined' || !navigator.geolocation) {
+      resolve(null)
+      return
+    }
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        const latitude = position.coords.latitude
+        const longitude = position.coords.longitude
+        if (!isValidCoordinate(latitude, longitude)) {
+          resolve(null)
+          return
+        }
+        resolve({ latitude, longitude, label: 'Current location' })
+      },
+      () => resolve(null),
+      { enableHighAccuracy: false, timeout: timeoutMs, maximumAge: 60000 },
+    )
+  })
+}
 
 export function useChat() {
   const {
@@ -52,7 +75,7 @@ export function useChat() {
     }
   }, [sessionId, setMessages])
 
-  async function sendMessage(text) {
+  async function sendMessage(text, options = {}) {
     const content = text.trim()
     if (!content || isLoading) return
 
@@ -64,6 +87,23 @@ export function useChat() {
     const currentRequest = ++requestId.current
 
     try {
+      let selectedLocation = mapState.selectedLocation
+      if (
+        !selectedLocation &&
+        /\b(my location|current location|my area|where i am|here)\b/i.test(content)
+      ) {
+        const browserLoc = await resolveBrowserLocation()
+        if (browserLoc) {
+          selectedLocation = browserLoc
+          setMapState((state) => ({
+            ...state,
+            selectedLocation: browserLoc,
+            mapCenter: [browserLoc.latitude, browserLoc.longitude],
+            zoom: Math.max(state.zoom || 6, 11),
+          }))
+        }
+      }
+
       const result = await sendChatMessage({
         sessionId,
         message: content,
@@ -71,7 +111,8 @@ export function useChat() {
           active_route_id: mapState.activeRoute?.route_id || mapState.selectedRoute?.route_id || null,
           selected_map_style: mapState.mapStyle,
           active_layers: mapState.activeLayers,
-          selected_location: mapState.selectedLocation,
+          selected_location: selectedLocation,
+          ...(options.targetDatetime ? { target_datetime: options.targetDatetime } : {}),
         },
       })
 

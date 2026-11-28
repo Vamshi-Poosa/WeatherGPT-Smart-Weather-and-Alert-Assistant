@@ -16,6 +16,7 @@ import { isValidCoordinate, leafletFromGeoJsonCoordinate } from '../../utils/coo
 import MapStyleSelector from './MapStyleSelector'
 import WeatherLayers from './WeatherLayers'
 import MapControls from './MapControls'
+import MapSearchBar from './MapSearchBar'
 import RouteLayer from './RouteLayer'
 import { environment } from '../../config/environment'
 
@@ -35,9 +36,9 @@ const tileProviders = {
     url: environment.terrainTileUrl,
     attribution: '&copy; OpenStreetMap contributors &copy; OpenTopoMap',
   },
-  dark: {
-    url: environment.darkTileUrl,
-    attribution: '&copy; OpenStreetMap contributors &copy; CARTO',
+  satellite: {
+    url: environment.satelliteTileUrl,
+    attribution: 'Tiles &copy; Esri &mdash; Source: Esri, Maxar, Earthstar Geographics',
   },
 }
 
@@ -150,11 +151,6 @@ export default function MapView() {
   })
   const [weatherPoints, setWeatherPoints] = useState([])
   const [weatherLayerLoaded, setWeatherLayerLoaded] = useState(false)
-  const [darkTilesUnavailable, setDarkTilesUnavailable] = useState(false)
-
-  useEffect(() => {
-    setDarkTilesUnavailable(false)
-  }, [mapState.mapStyle])
 
   const trafficEnabled = mapState.activeLayers.includes('traffic')
   const activeWeatherLayers = useMemo(
@@ -273,10 +269,7 @@ export default function MapView() {
     }
   }
 
-  const usingDarkFallback = mapState.mapStyle === 'dark' && darkTilesUnavailable
-  const provider = mapState.mapStyle === 'satellite' || usingDarkFallback
-    ? tileProviders.standard
-    : tileProviders[mapState.mapStyle] || tileProviders.standard
+  const provider = tileProviders[mapState.mapStyle] || tileProviders.standard
 
   const primaryWeatherLayer = activeWeatherLayers[activeWeatherLayers.length - 1]
   const displayWeatherPoints =
@@ -293,17 +286,9 @@ export default function MapView() {
         className="leaflet-map"
       >
         <TileLayer
-          key={`${mapState.mapStyle}-${usingDarkFallback}`}
+          key={mapState.mapStyle}
           url={provider.url}
           attribution={provider.attribution}
-          className={usingDarkFallback ? 'leaflet-dark-fallback-tiles' : undefined}
-          eventHandlers={{
-            tileerror: () => {
-              if (mapState.mapStyle === 'dark' && !usingDarkFallback) {
-                setDarkTilesUnavailable(true)
-              }
-            },
-          }}
         />
         <MapStateController mapState={mapState} onViewportChange={setViewport} />
         <MapControls
@@ -436,14 +421,6 @@ export default function MapView() {
           </>
         )}
       </MapContainer>
-      {mapState.mapStyle === 'satellite' && (
-        <div className="satellite-unavailable">Satellite tiles unavailable: no public provider configured</div>
-      )}
-      {usingDarkFallback && (
-        <div className="map-style-fallback" role="status">
-          Dark tile provider unavailable; using darkened OpenStreetMap tiles.
-        </div>
-      )}
       {mapState.actionErrors?.length > 0 && (
         <div className="map-action-errors" role="alert">
           {mapState.actionErrors.map((error, index) => (
@@ -477,6 +454,10 @@ export default function MapView() {
         </div>
       )}
       <MapStyleSelector />
+      <MapSearchBar
+        onSelectLocation={queryPointWeather}
+        onError={(message) => setMapError(message)}
+      />
       <WeatherLayers />
       {mapError && <div className="map-error" role="alert">{mapError}</div>}
     </div>

@@ -744,7 +744,6 @@ Allowed styles:
 - standard
 - satellite
 - terrain
-- dark
 
 ### ACTIVATE_LAYER
 

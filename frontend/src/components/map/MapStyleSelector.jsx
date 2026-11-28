@@ -4,7 +4,6 @@ import { useMap } from '../../context/MapContext'
 const styles = [
   { id: 'standard', label: 'Standard' },
   { id: 'terrain', label: 'Terrain' },
-  { id: 'dark', label: 'Dark' },
   { id: 'satellite', label: 'Satellite' },
 ]
 
@@ -28,16 +27,9 @@ export default function MapStyleSelector() {
             key={style.id}
             className={mapState.mapStyle === style.id ? 'active' : ''}
             onClick={() => selectStyle(style.id)}
-            title={
-              style.id === 'satellite'
-                ? 'Public satellite tiles not configured'
-                : style.id === 'dark'
-                  ? 'Dark map tiles with a darkened map fallback'
-                  : style.label
-            }
+            title={style.label}
           >
             {style.label}
-            {style.id === 'satellite' && <span className="style-unavailable">Unavailable</span>}
           </button>
         ))}
       </div>

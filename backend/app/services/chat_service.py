@@ -10,7 +10,7 @@ from typing import Any
 from flask import current_app
 
 from app.extensions import db
-from app.models import ChatMessage, ChatSession, WeatherAlert
+from app.models import ChatMessage, ChatSession, User, WeatherAlert
 from app.schemas.chat_schema import ExtractedIntent
 from app.services import (
     chat_storage_service,
@@ -20,9 +20,10 @@ from app.services import (
     risk_service,
     routing_service,
     traffic_service,
+    user_memory_service,
     weather_service,
 )
-from app.utils.datetime_utils import format_iso_datetime, parse_iso_datetime, utc_now
+from app.utils.datetime_utils import ensure_utc, format_iso_datetime, parse_iso_datetime, utc_now
 from app.utils.exceptions import LocationNotFoundError, RoutingProviderError, ValidationAppError, WeatherProviderError
 
 logger = logging.getLogger(__name__)
@@ -59,6 +60,20 @@ def _recent_history_dicts(session: ChatSession, limit: int = 6) -> list[dict[str
     return [{"role": m.role, "content": m.content} for m in recent]
 
 
+def _is_current_location_phrase(value: str | None) -> bool:
+    if not isinstance(value, str):
+        return False
+    normalized = " ".join(value.strip().lower().split())
+    return normalized in {
+        "current location",
+        "my location",
+        "my current location",
+        "current_location",
+        "here",
+        "my area",
+    }
+
+
 def _resolve_context_location(context: dict[str, Any]) -> dict[str, Any] | None:
     selected = context.get("selected_location")
     if isinstance(selected, dict) and "latitude" in selected and "longitude" in selected:
@@ -67,6 +82,25 @@ def _resolve_context_location(context: dict[str, Any]) -> dict[str, Any] | None:
         except ValidationAppError:
             return None
     return None
+
+
+def _context_bias_coords(context: dict[str, Any]) -> tuple[float | None, float | None]:
+    loc = _resolve_context_location(context)
+    if loc:
+        return loc["latitude"], loc["longitude"]
+    return None, None
+
+
+def _resolve_place_or_context(
+    place: str | None,
+    context: dict[str, Any],
+) -> dict[str, Any] | None:
+    if place and not _is_current_location_phrase(place):
+        bias_lat, bias_lon = _context_bias_coords(context)
+        if bias_lat is not None and bias_lon is not None:
+            return geocoding_service.geocode_place(place, bias_lat=bias_lat, bias_lon=bias_lon)
+        return geocoding_service.geocode_place(place)
+    return _resolve_context_location(context)
 
 
 def _summarize_route_weather(analysis: dict[str, Any]) -> dict[str, Any] | None:
@@ -110,7 +144,8 @@ def _handle_route_intent(
             provider_status,
         )
 
-    departure_str = extracted.departure_time
+    departure_str = extracted.departure_time or context.get("target_datetime")
+    using_current_time = False
     if departure_str:
         try:
             parsed_dep = parse_iso_datetime(departure_str, require_timezone=False)
@@ -120,18 +155,25 @@ def _handle_route_intent(
             departure_str = format_iso_datetime(parsed_dep)
         except ValidationAppError:
             departure_str = _current_local_iso()
+            using_current_time = True
     else:
         departure_str = _current_local_iso()
+        using_current_time = True
 
     app = current_app._get_current_object()
 
-    def _geocode(place: str) -> dict[str, Any]:
+    def _resolve_endpoint(place: str) -> dict[str, Any]:
         with app.app_context():
-            return geocoding_service.geocode_place(place)
+            resolved = _resolve_place_or_context(place, context)
+            if resolved is None:
+                raise LocationNotFoundError(
+                    "I don't have your current location yet. Please allow browser location access, click on the map, or specify a city name."
+                )
+            return resolved
 
     with ThreadPoolExecutor(max_workers=2) as executor:
-        src_future = executor.submit(_geocode, extracted.source)
-        dst_future = executor.submit(_geocode, extracted.destination)
+        src_future = executor.submit(_resolve_endpoint, extracted.source)
+        dst_future = executor.submit(_resolve_endpoint, extracted.destination)
         src_geo = src_future.result()
         dst_geo = dst_future.result()
 
@@ -205,7 +247,10 @@ def _handle_route_intent(
         "traffic_available": provider_status["traffic"] == "available",
         "traffic": traffic_info.get("traffic", []),
         "departure_time_used": departure_str,
+        "using_current_time": using_current_time,
     }
+    if using_current_time:
+        verified["time_notice"] = "Showing current data, enter date and time for exact details"
     return (
         verified,
         primary_route,
@@ -224,14 +269,17 @@ def _handle_weather_intent(
 ) -> tuple[dict[str, Any], dict[str, Any] | None, list[dict[str, Any]], dict[str, str]]:
     provider_status = {"weather": "available", "routing": "available", "traffic": "unavailable"}
 
-    if extracted.location:
-        target = geocoding_service.geocode_place(extracted.location)
-    else:
-        target = _resolve_context_location(context)
+    target = _resolve_place_or_context(extracted.location, context)
 
     if not target:
         return (
-            {"clarification": "Which city or location would you like me to check the weather for?"},
+            {
+                "clarification": (
+                    "I don't have your current location yet. Allow browser location access, "
+                    "click the locate button or anywhere on the map, or tell me your city name "
+                    "(or save your home city in Settings → AI Memory)."
+                )
+            },
             None,
             [],
             provider_status,
@@ -241,6 +289,30 @@ def _handle_weather_intent(
         target["latitude"], target["longitude"], location_name=target["name"]
     )
     point = weather_service.get_point_weather(target["latitude"], target["longitude"])
+
+    matched_forecast = None
+    target_time_iso = None
+    using_current_time = True
+    target_raw = extracted.departure_time or context.get("target_datetime")
+    if target_raw:
+        try:
+            parsed_target = parse_iso_datetime(target_raw, require_timezone=False)
+            if parsed_target.tzinfo is None:
+                parsed_target = parsed_target.replace(tzinfo=datetime.now().astimezone().tzinfo)
+            target_time_iso = format_iso_datetime(parsed_target)
+            hours_delta = int((ensure_utc(parsed_target) - utc_now()).total_seconds() // 3600)
+            fetch_hours = max(24, min(384, hours_delta + 6))
+            hourly_data = weather_service.get_hourly_forecast(
+                target["latitude"], target["longitude"], hours=fetch_hours
+            )
+            matched_forecast = risk_service._match_forecast_for_time(
+                hourly_data.get("hourly") or [], parsed_target
+            )
+            if matched_forecast is not None:
+                using_current_time = False
+        except (ValidationAppError, WeatherProviderError):
+            matched_forecast = None
+
     daily = None
     if extracted.forecast_days and extracted.forecast_days > 1:
         days = max(1, min(16, int(extracted.forecast_days)))
@@ -248,21 +320,32 @@ def _handle_weather_intent(
             target["latitude"], target["longitude"], days=days, location_name=target["name"]
         )
 
+    active_metrics = matched_forecast or current
     weather_summary = {
-        "condition": current.get("condition"),
-        "temperature_c": current.get("temperature_c"),
-        "precipitation_probability": point.get("precipitation_probability"),
-        "wind_speed_kmh": current.get("wind_speed_kmh"),
+        "condition": active_metrics.get("condition"),
+        "temperature_c": active_metrics.get("temperature_c"),
+        "precipitation_probability": (
+            matched_forecast.get("precipitation_probability")
+            if matched_forecast
+            else point.get("precipitation_probability")
+        ),
+        "wind_speed_kmh": active_metrics.get("wind_speed_kmh"),
     }
     map_actions = map_action_service.build_location_map_actions(
         target["latitude"], target["longitude"], target["name"], zoom=11
     )
-    verified = {
+    verified: dict[str, Any] = {
         "location": target["name"],
         "current_weather": current,
         "precipitation_probability": point.get("precipitation_probability"),
         "daily_forecast": daily["forecast"][:5] if daily else None,
+        "using_current_time": using_current_time,
     }
+    if matched_forecast is not None:
+        verified["target_time"] = target_time_iso
+        verified["forecast_for_target_time"] = matched_forecast
+    else:
+        verified["time_notice"] = "Showing current data, enter date and time for exact details"
     return verified, weather_summary, map_actions, provider_status
 
 
@@ -271,14 +354,12 @@ def _handle_traffic_intent(
     context: dict[str, Any],
 ) -> tuple[dict[str, Any], list[dict[str, Any]], dict[str, str]]:
     provider_status = {"weather": "available", "routing": "available", "traffic": "unavailable"}
-    target = (
-        geocoding_service.geocode_place(extracted.location)
-        if extracted.location
-        else _resolve_context_location(context)
-    )
+    target = _resolve_place_or_context(extracted.location, context)
     if not target:
         return (
-            {"clarification": "Please specify a location to check traffic conditions."},
+            {
+                "clarification": "Please allow location access, select a point on the map, or specify a city to check traffic."
+            },
             [],
             provider_status,
         )
@@ -334,7 +415,18 @@ def _handle_map_control_intent(
         )
 
     if controls.zoom_location:
-        geo = geocoding_service.geocode_place(controls.zoom_location)
+        if _is_current_location_phrase(controls.zoom_location):
+            geo = _resolve_context_location(context)
+            if not geo:
+                raise LocationNotFoundError("Could not determine your current location to zoom to.")
+        else:
+            bias_lat, bias_lon = _context_bias_coords(context)
+            if bias_lat is not None and bias_lon is not None:
+                geo = geocoding_service.geocode_place(
+                    controls.zoom_location, bias_lat=bias_lat, bias_lon=bias_lon
+                )
+            else:
+                geo = geocoding_service.geocode_place(controls.zoom_location)
         zoom_payload: dict[str, Any] = {
             "latitude": geo["latitude"],
             "longitude": geo["longitude"],
@@ -374,11 +466,7 @@ def _handle_alert_create_intent(
         )
 
     loc_name = cfg.location or extracted.location
-    target = (
-        geocoding_service.geocode_place(loc_name)
-        if loc_name
-        else _resolve_context_location(context)
-    )
+    target = _resolve_place_or_context(loc_name, context)
     if not target:
         return (
             {"clarification": "Which location should this weather alert monitor?"},
@@ -428,6 +516,13 @@ def process_chat_message(
             else None
         )
     )
+    user_obj = (
+        db.session.query(User).filter_by(user_id=resolved_user_id).first()
+        if resolved_user_id
+        else None
+    )
+    user_memory = user_memory_service.load_user_memory_for_chat(user_obj)
+
     session = _get_or_create_session(cleaned_session_id, user_id=resolved_user_id)
     history = _recent_history_dicts(session, limit=6)
 
@@ -436,6 +531,7 @@ def process_chat_message(
         history=history,
         context=ui_context,
         current_iso_time=_current_local_iso(),
+        user_memory=user_memory,
     )
 
     route_data = None
@@ -519,6 +615,7 @@ def process_chat_message(
             intent_name=extracted.intent,
             verified_data=verified_data,
             history=history,
+            user_memory=user_memory,
         )
 
     user_msg = ChatMessage(

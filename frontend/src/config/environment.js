@@ -17,9 +17,9 @@ export const environment = Object.freeze({
   terrainTileUrl:
     import.meta.env.VITE_OPENTOPOMAP_TILE_URL ||
     'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',
-  darkTileUrl:
-    import.meta.env.VITE_DARK_TILE_URL ||
-    'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
+  satelliteTileUrl:
+    import.meta.env.VITE_SATELLITE_TILE_URL ||
+    'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
   leafletIconUrl:
     import.meta.env.VITE_LEAFLET_ICON_URL ||
     'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png',

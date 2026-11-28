@@ -4,9 +4,29 @@ import { useChat } from '../../hooks/useChat'
 import ChatMessage from '../chat/ChatMessage'
 import SuggestedPrompts from '../chat/SuggestedPrompts'
 import TypingIndicator from '../chat/TypingIndicator'
+import {
+  DatePickerDropdown,
+  TimePickerDropdown,
+  formatLocalDateKey,
+} from '../common/DateTimePickers'
+
+function pad2(num) {
+  return String(num).padStart(2, '0')
+}
+
+function toIsoTarget(dateStr, timeStr) {
+  if (!dateStr && !timeStr) return null
+  const now = new Date()
+  const d = dateStr || formatLocalDateKey(now)
+  const t = timeStr || `${pad2(now.getHours())}:${pad2(now.getMinutes())}`
+  const dt = new Date(`${d}T${t}:00`)
+  return Number.isNaN(dt.getTime()) ? null : dt.toISOString()
+}
 
 export default function ChatPanel({ onQuerySubmitted }) {
   const [draft, setDraft] = useState('')
+  const [chatDate, setChatDate] = useState('')
+  const [chatTime, setChatTime] = useState('')
   const messagesEndRef = useRef(null)
   const {
     sessionId,
@@ -25,7 +45,8 @@ export default function ChatPanel({ onQuerySubmitted }) {
   async function submitMessage(content = draft) {
     if (!content.trim()) return
     setDraft('')
-    await sendMessage(content)
+    const targetDatetime = toIsoTarget(chatDate, chatTime)
+    await sendMessage(content, targetDatetime ? { targetDatetime } : {})
     onQuerySubmitted?.()
   }
 
@@ -89,6 +110,23 @@ export default function ChatPanel({ onQuerySubmitted }) {
           </div>
         )}
         <div ref={messagesEndRef} />
+      </div>
+
+      <div className="chat-datetime-bar" aria-label="Optional date and time for assistant query">
+        <DatePickerDropdown
+          value={chatDate}
+          onChange={setChatDate}
+          placeholder="Date"
+          ariaLabel="Assistant query date (optional)"
+          disabled={isLoading}
+        />
+        <TimePickerDropdown
+          value={chatTime}
+          onChange={setChatTime}
+          placeholder="Time"
+          ariaLabel="Assistant query time (optional)"
+          disabled={isLoading}
+        />
       </div>
 
       <form

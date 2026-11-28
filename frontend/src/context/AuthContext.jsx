@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
+import { useApp } from './AppContext'
 import {
   fetchCurrentUser,
   loginUser,
@@ -11,20 +12,31 @@ import {
 const AuthContext = createContext(null)
 
 export function AuthProvider({ children }) {
+  const { setTheme } = useApp()
   const [user, setUser] = useState(null)
   const [isAuthLoading, setIsAuthLoading] = useState(true)
+
+  const syncUserState = useCallback(
+    (nextUser) => {
+      setUser(nextUser)
+      if (nextUser?.theme) {
+        setTheme(nextUser.theme)
+      }
+    },
+    [setTheme],
+  )
 
   const refreshUser = useCallback(async () => {
     setIsAuthLoading(true)
     try {
       const result = await fetchCurrentUser()
-      setUser(result.data?.user || null)
+      syncUserState(result.data?.user || null)
     } catch {
       setUser(null)
     } finally {
       setIsAuthLoading(false)
     }
-  }, [])
+  }, [syncUserState])
 
   useEffect(() => {
     refreshUser()
@@ -39,24 +51,28 @@ export function AuthProvider({ children }) {
     return () => window.removeEventListener('weathergpt:unauthorized', handleUnauthorized)
   }, [])
 
-  const login = useCallback(async ({ email, password }) => {
-    const result = await loginUser({ email, password })
-    const loggedInUser = result.data?.user || null
-    setUser(loggedInUser)
-    return result.data
-  }, [])
+  const login = useCallback(
+    async ({ email, password }) => {
+      const result = await loginUser({ email, password })
+      syncUserState(result.data?.user || null)
+      return result.data
+    },
+    [syncUserState],
+  )
 
   const register = useCallback(async ({ name, email, password }) => {
     const result = await registerUser({ name, email, password })
     return result.data
   }, [])
 
-  const verifyOtp = useCallback(async ({ email, code }) => {
-    const result = await verifyRegistrationOtp({ email, code })
-    const verifiedUser = result.data?.user || null
-    setUser(verifiedUser)
-    return result.data
-  }, [])
+  const verifyOtp = useCallback(
+    async ({ email, code }) => {
+      const result = await verifyRegistrationOtp({ email, code })
+      syncUserState(result.data?.user || null)
+      return result.data
+    },
+    [syncUserState],
+  )
 
   const resendOtp = useCallback(async ({ email }) => {
     const result = await resendRegistrationOtp({ email })
@@ -76,6 +92,7 @@ export function AuthProvider({ children }) {
   const value = useMemo(
     () => ({
       user,
+      setUser: syncUserState,
       isAuthenticated: Boolean(user),
       isAuthLoading,
       isAuthConfigured: true,
@@ -86,7 +103,7 @@ export function AuthProvider({ children }) {
       logout,
       refreshUser,
     }),
-    [user, isAuthLoading, login, register, verifyOtp, resendOtp, logout, refreshUser],
+    [user, syncUserState, isAuthLoading, login, register, verifyOtp, resendOtp, logout, refreshUser],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

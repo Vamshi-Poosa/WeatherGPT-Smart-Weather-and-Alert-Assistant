@@ -22,7 +22,7 @@ SUPPORTED_ACTION_TYPES = frozenset(
     }
 )
 
-ALLOWED_STYLES = frozenset({"standard", "satellite", "terrain", "dark"})
+ALLOWED_STYLES = frozenset({"standard", "satellite", "terrain"})
 ALLOWED_LAYERS = frozenset({"rainfall", "temperature", "wind", "traffic", "risk"})
 
 

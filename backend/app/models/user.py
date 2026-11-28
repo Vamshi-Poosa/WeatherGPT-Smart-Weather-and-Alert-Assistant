@@ -28,6 +28,13 @@ class User(db.Model):
     password_hash = db.Column(db.String(255), nullable=False)
     is_active = db.Column(db.Boolean, nullable=False, default=True)
     is_verified = db.Column(db.Boolean, nullable=False, default=False)
+    theme = db.Column(db.String(20), nullable=False, default="dark")
+    custom_memory = db.Column(db.Text, nullable=True)
+    permissions_json = db.Column(db.Text, nullable=True)
+    memory_file_name = db.Column(db.String(255), nullable=True)
+    memory_secure_filename = db.Column(db.String(255), nullable=True)
+    memory_mime_type = db.Column(db.String(100), nullable=False, default="application/json")
+    memory_file_path = db.Column(db.String(500), nullable=True)
     created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utc_now)
     updated_at = db.Column(
         db.DateTime(timezone=True),
@@ -48,6 +55,7 @@ class User(db.Model):
             "name": self.name,
             "email": self.email,
             "is_verified": bool(self.is_verified),
+            "theme": self.theme or "dark",
             "created_at": format_iso_datetime(self.created_at),
         }
 

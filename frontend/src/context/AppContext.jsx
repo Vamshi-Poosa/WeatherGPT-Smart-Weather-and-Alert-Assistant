@@ -2,14 +2,35 @@ import { createContext, useContext, useEffect, useMemo, useState } from 'react'
 import { checkBackendHealth } from '../services/healthService'
 
 const AppContext = createContext(null)
+const THEME_KEY = 'weathergpt_theme'
 
 export function AppProvider({ children }) {
   const [sidebarExpanded, setSidebarExpanded] = useState(true)
+  const [theme, setThemeState] = useState(() => {
+    try {
+      return localStorage.getItem(THEME_KEY) === 'light' ? 'light' : 'dark'
+    } catch {
+      return 'dark'
+    }
+  })
   const [backendStatus, setBackendStatus] = useState({
     state: 'checking',
     data: null,
     error: null,
   })
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme)
+    try {
+      localStorage.setItem(THEME_KEY, theme)
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [theme])
+
+  function setTheme(nextTheme) {
+    setThemeState(nextTheme === 'light' ? 'light' : 'dark')
+  }
 
   useEffect(() => {
     let active = true
@@ -36,8 +57,10 @@ export function AppProvider({ children }) {
   const value = useMemo(() => ({
     sidebarExpanded,
     setSidebarExpanded,
+    theme,
+    setTheme,
     backendStatus,
-  }), [sidebarExpanded, backendStatus])
+  }), [sidebarExpanded, theme, backendStatus])
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>
 }

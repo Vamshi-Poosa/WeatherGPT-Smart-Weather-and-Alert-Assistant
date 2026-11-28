@@ -20,7 +20,7 @@ IntentType = Literal[
 
 class MapControlsIntent(BaseModel):
     open_map: bool | None = None
-    style: Literal["standard", "satellite", "terrain", "dark"] | None = None
+    style: Literal["standard", "satellite", "terrain"] | None = None
     activate_layers: list[Literal["rainfall", "temperature", "wind", "traffic", "risk"]] = Field(
         default_factory=list
     )
