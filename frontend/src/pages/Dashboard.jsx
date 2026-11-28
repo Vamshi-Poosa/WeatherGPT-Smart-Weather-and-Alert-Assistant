@@ -47,9 +47,14 @@ export default function Dashboard() {
           const analysisResult = await analyzeRouteWeather({
             route_id: primaryRoute.route_id,
             departure_time: payload.departure_time,
+            duration_minutes: primaryRoute.duration_minutes,
             coordinates,
           })
           setAnalysis(analysisResult.data || null)
+          setMapState((state) => ({
+            ...state,
+            routeWeatherSegments: analysisResult.data?.segments || [],
+          }))
         } catch (analysisRequestError) {
           setAnalysisError(analysisRequestError.message || 'Route weather analysis is unavailable.')
         } finally {

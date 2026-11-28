@@ -29,7 +29,11 @@ export default function WeatherLayers() {
           key={id}
           className={mapState.activeLayers.includes(id) ? 'active' : ''}
           onClick={() => toggleLayer(id)}
-          title={`${label} layer - spatial data unavailable until the backend provides it`}
+          title={
+            id === 'traffic'
+              ? 'Toggle live traffic flow and incidents'
+              : `${label} layer - requires spatial grid or raster data`
+          }
         >
           <Icon size={15} />
           <span>{label}</span>

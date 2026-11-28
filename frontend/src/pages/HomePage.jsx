@@ -1,15 +1,86 @@
-import { ArrowRight, CloudSun, MapPinned, ShieldCheck, Sparkles } from 'lucide-react'
+import {
+  ArrowRight,
+  BellRing,
+  Bookmark,
+  CarFront,
+  CloudSun,
+  Compass,
+  MapPinned,
+  MessageSquareText,
+  ShieldAlert,
+  Sparkles,
+} from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 
-const services = [
-  { title: 'AI trip planning', description: 'Ask about journeys and get weather-aware route guidance.', icon: Sparkles, to: '/app/navigation' },
-  { title: 'Weather forecasts', description: 'Review current conditions, hourly trends, and daily forecasts.', icon: CloudSun, to: '/app/weather' },
-  { title: 'Interactive map', description: 'Explore routes, locations, and available map layers.', icon: MapPinned, to: '/app' },
+const workflowSteps = [
+  {
+    step: '01',
+    title: 'Ask in plain English',
+    description:
+      'Tell WeatherGPT where you are heading and when—like "Can I travel from Hyderabad to Vijayawada tomorrow at 8 AM?"',
+  },
+  {
+    step: '02',
+    title: 'Arrival-timed route forecasts',
+    description:
+      'Instead of checking one static city, WeatherGPT samples checkpoints along your OSRM driving route and checks hourly Open-Meteo forecasts for the exact hour you reach each segment.',
+  },
+  {
+    step: '03',
+    title: 'Deterministic risk & live map actions',
+    description:
+      'See a clear 0–100 weather risk score, live TomTom traffic speeds and road incidents, alternative routes, and hands-free map controls from chat.',
+  },
+]
+
+const capabilities = [
+  {
+    title: 'AI Trip & Route Planning',
+    description:
+      'Conversational Gemini-powered assistant that plans OSRM routes, compares alternatives, and updates the interactive map for you.',
+    icon: Sparkles,
+    to: '/app/navigation',
+  },
+  {
+    title: 'Arrival-Time Weather Risk',
+    description:
+      'Deterministic Python scoring across rain probability, wind speed, temperature extremes, and severe weather indicators along every segment.',
+    icon: ShieldAlert,
+    to: '/app',
+  },
+  {
+    title: 'Live TomTom Traffic',
+    description:
+      'Inspect real-time flow speeds, congestion levels, and reported road closures or accidents right on your route map.',
+    icon: CarFront,
+    to: '/app',
+  },
+  {
+    title: 'Hourly & 7-Day Forecasts',
+    description:
+      'Click any point on the map or search any city for current conditions, hourly trends, precipitation charts, and daily outlooks.',
+    icon: CloudSun,
+    to: '/app/weather',
+  },
+  {
+    title: 'Smart Weather Alerts',
+    description:
+      'Set custom rain, wind, temperature, or risk thresholds monitored automatically in the background with trigger history.',
+    icon: BellRing,
+    to: '/app/alerts',
+  },
+  {
+    title: 'Saved Places',
+    description:
+      'Bookmark frequent cities and jump back to their forecasts and map markers in a single click.',
+    icon: Bookmark,
+    to: '/app/saved',
+  },
 ]
 
 export default function HomePage() {
-  const { isAuthenticated, isAuthConfigured } = useAuth()
+  const { user, isAuthenticated, logout } = useAuth()
 
   return (
     <main className="public-home">
@@ -20,7 +91,11 @@ export default function HomePage() {
         </Link>
         <nav aria-label="Account navigation">
           {isAuthenticated ? (
-            <Link className="auth-button primary" to="/app">Open dashboard <ArrowRight size={16} /></Link>
+            <>
+              <span className="user-pill">{user?.name}</span>
+              <Link className="auth-button primary" to="/app">Open dashboard <ArrowRight size={16} /></Link>
+              <button type="button" className="auth-button quiet" onClick={logout}>Log out</button>
+            </>
           ) : (
             <>
               <Link className="auth-button quiet" to="/login">Log in</Link>
@@ -32,62 +107,87 @@ export default function HomePage() {
 
       <section className="home-hero">
         <div className="hero-copy">
-          <span className="eyebrow">Weather-aware journeys</span>
-          <h1>Plan your next trip with the weather in mind.</h1>
-          <p>Talk naturally about your plans, explore routes on the map, and understand conditions along the way.</p>
+          <span className="eyebrow">AI Weather &amp; Route Intelligence</span>
+          <h1>Know the weather at every mile—before you drive.</h1>
+          <p>
+            Normal weather apps only tell you what the sky looks like right now in one spot.
+            <strong> WeatherGPT</strong> combines Google Gemini AI, real driving geometry,
+            arrival-timed hourly forecasts, and live traffic so you know what conditions await
+            along your entire journey.
+          </p>
+          <div className="hero-prompt-sample">
+            <MessageSquareText size={15} />
+            <span>&ldquo;Can I travel from Hyderabad to Vijayawada tomorrow at 8 AM?&rdquo;</span>
+          </div>
           <div className="hero-actions">
             {isAuthenticated ? (
-              <Link className="auth-button primary" to="/app">Open your services <ArrowRight size={16} /></Link>
+              <Link className="auth-button primary" to="/app">Open your workspace <ArrowRight size={16} /></Link>
             ) : (
               <>
-                <Link className="auth-button primary" to="/register">Get started <ArrowRight size={16} /></Link>
+                <Link className="auth-button primary" to="/register">Start free with OTP <ArrowRight size={16} /></Link>
                 <Link className="auth-button secondary" to="/login">Log in</Link>
               </>
             )}
           </div>
-          {!isAuthConfigured && !isAuthenticated && (
-            <p className="auth-notice" role="status">
-              Account access is not connected yet. You can explore this home page; sign-in services need backend authentication.
-            </p>
-          )}
         </div>
+
         <div className="hero-map-card" aria-hidden="true">
           <div className="hero-map-lines" />
           <div className="hero-route-line" />
           <span className="hero-pin start" />
           <span className="hero-pin end" />
+          <div className="hero-top-pill">
+            <Compass size={14} />
+            <span>275 km &bull; 4h 45m &bull; 3 checkpoints sampled</span>
+          </div>
           <div className="hero-weather-card">
             <CloudSun size={18} />
-            <span>Weather-aware route</span>
-            <strong>Plan with confidence</strong>
+            <span>Route weather risk: LOW (18/100)</span>
+            <strong>28&deg;C &bull; 10% rain &bull; Traffic live</strong>
           </div>
+        </div>
+      </section>
+
+      <section className="home-workflow">
+        <div className="section-heading">
+          <MapPinned size={18} />
+          <div>
+            <span>Why WeatherGPT?</span>
+            <strong>From natural question to route-wide weather intelligence in seconds</strong>
+          </div>
+        </div>
+        <div className="home-workflow-grid">
+          {workflowSteps.map(({ step, title, description }) => (
+            <article key={step} className="workflow-card">
+              <span className="workflow-step">{step}</span>
+              <h3>{title}</h3>
+              <p>{description}</p>
+            </article>
+          ))}
         </div>
       </section>
 
       <section className="home-services">
         <div className="section-heading">
-          <ShieldCheck size={18} />
+          <CloudSun size={18} />
           <div>
-            <span>{isAuthenticated ? 'Your workspace' : 'Explore WeatherGPT'}</span>
-            <strong>{isAuthenticated ? 'Home and services' : 'A smarter way to plan'}</strong>
+            <span>{isAuthenticated ? 'Your workspace' : 'What you get inside'}</span>
+            <strong>{isAuthenticated ? 'Jump straight into your tools' : 'Built for smarter, safer travel decisions'}</strong>
           </div>
         </div>
         <div className="home-service-grid">
-          {services.map(({ title, description, icon: Icon, to }) => (
+          {capabilities.map(({ title, description, icon: Icon, to }) => (
             <article key={title}>
               <Icon size={20} />
               <h2>{title}</h2>
               <p>{description}</p>
-              {isAuthenticated && <Link to={to}>Open service <ArrowRight size={14} /></Link>}
+              {isAuthenticated ? (
+                <Link to={to}>Open service <ArrowRight size={14} /></Link>
+              ) : (
+                <Link to="/register">Unlock with free account <ArrowRight size={14} /></Link>
+              )}
             </article>
           ))}
-          {isAuthenticated && (
-            <>
-              <article><h2>Alerts</h2><p>Manage weather thresholds and alert history.</p><Link to="/app/alerts">Open service <ArrowRight size={14} /></Link></article>
-              <article><h2>Saved locations</h2><p>Keep places you want to check again.</p><Link to="/app/saved">Open service <ArrowRight size={14} /></Link></article>
-              <article><h2>Settings</h2><p>Review connection and configuration details.</p><Link to="/app/settings">Open service <ArrowRight size={14} /></Link></article>
-            </>
-          )}
         </div>
       </section>
     </main>

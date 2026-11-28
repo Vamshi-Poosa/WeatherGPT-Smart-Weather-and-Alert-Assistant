@@ -10,13 +10,10 @@ export default function AuthLayout({ title, description, children, footer }) {
       </Link>
       <section className="auth-card">
         <div className="auth-card-heading">
-          <span className="eyebrow">Your journey starts here</span>
+          <span className="eyebrow">WeatherGPT Account</span>
           <h1>{title}</h1>
           <p>{description}</p>
         </div>
-        <p className="auth-notice" role="status">
-          Authentication is not connected yet. This form will not send or store credentials.
-        </p>
         {children}
         <div className="auth-footer">{footer}</div>
       </section>

@@ -168,6 +168,29 @@ The frontend must convert coordinates when rendering GeoJSON geometries.
 | Locations | GET | `/api/locations` | Retrieve saved locations |
 | Locations | POST | `/api/locations` | Save location |
 | Locations | DELETE | `/api/locations/<location_id>` | Delete location |
+| Auth | POST | `/api/auth/register` | Register user & send 6-digit email OTP |
+| Auth | POST | `/api/auth/verify-otp` | Verify registration OTP & set HTTP-only session cookie |
+| Auth | POST | `/api/auth/resend-otp` | Resend verification OTP |
+| Auth | POST | `/api/auth/login` | Log in verified user & set HTTP-only session cookie |
+| Auth | POST | `/api/auth/logout` | Revoke session & clear cookie |
+| Auth | GET | `/api/auth/me` | Get authenticated user profile |
+| Auth | POST | `/api/auth/forgot-password` | Issue password reset code |
+| Auth | POST | `/api/auth/reset-password` | Reset password with code |
+
+---
+
+# 3A. AUTHENTICATION API
+
+All service endpoints (`/api/chat*`, `/api/weather/*`, `/api/routes/*`, `/api/traffic/*`, `/api/alerts*`, `/api/locations*`) require an authenticated, OTP-verified user checked against the `users` and `auth_tokens` tables via either an HTTP-only cookie (`weathergpt_session`, with `withCredentials: true`) or `Authorization: Bearer <token>`.
+
+- `POST /api/auth/register` — `{ "name", "email", "password" }` → `201` with `data.requires_otp: true`, `data.email_sent`.
+- `POST /api/auth/verify-otp` — `{ "email", "code" }` → `200` with `data.user`, `data.access_token`, `data.token_type`, `data.expires_at` + sets HTTP-only cookie + sends welcome email.
+- `POST /api/auth/resend-otp` — `{ "email" }` → `200` with `data.email_sent`.
+- `POST /api/auth/login` — `{ "email", "password" }` → `200` with `data.user`, `data.access_token`, `data.token_type`, `data.expires_at` + sets HTTP-only cookie (`403 EMAIL_NOT_VERIFIED` if OTP not yet verified).
+- `POST /api/auth/logout` — revokes active session token in DB and clears cookie → `200`.
+- `GET /api/auth/me` — returns `{ "user": { "user_id", "name", "email", "is_verified", "created_at" } }` or `401 AUTHENTICATION_REQUIRED`.
+- `POST /api/auth/forgot-password` — `{ "email" }` → `200`.
+- `POST /api/auth/reset-password` — `{ "email", "code", "new_password" }` → `200`.
 
 ---
 

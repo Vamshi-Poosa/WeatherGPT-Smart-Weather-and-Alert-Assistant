@@ -10,6 +10,7 @@ const initialMapState = {
   activeRoute: null,
   alternativeRoutes: [],
   selectedRoute: null,
+  routeWeatherSegments: [],
   mapCenter: [17.385, 78.4867],
   zoom: 6,
   fitBoundsRequest: null,

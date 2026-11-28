@@ -91,6 +91,7 @@ export function useChat() {
             activeRoute: data.route,
             selectedRoute: data.route,
             alternativeRoutes,
+            routeWeatherSegments: data.route_analysis?.segments || [],
             fitBoundsRequest: { route: data.route, requestId: Date.now() },
           }
         })

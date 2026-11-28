@@ -17,3 +17,21 @@ __pycache__/
 *.key
 *.pfx
 *.p12
+
+# Backend & Python environments
+backend/hack/
+backend/storage/
+venv/
+.venv/
+env/
+.env
+.env.*
+!.env.example
+backend/.env
+backend/.env.*
+!backend/.env.example
+*.db
+*.sqlite
+*.sqlite3
+.coverage
+htmlcov/

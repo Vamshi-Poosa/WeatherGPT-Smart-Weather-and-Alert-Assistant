@@ -1,4 +1,4 @@
-import api from './api'
+import axios from 'axios'
 import { environment } from '../config/environment'
 
 export async function geocodeCity(city) {
@@ -7,13 +7,14 @@ export async function geocodeCity(city) {
     throw new Error('Enter a city name.')
   }
 
-  const response = await api.get(environment.geocodingApiUrl, {
+  const response = await axios.get(environment.geocodingApiUrl, {
     params: {
       name: query,
       count: 5,
       language: 'en',
       format: 'json',
     },
+    timeout: 10000,
   })
 
   const match = response.data?.results?.[0]

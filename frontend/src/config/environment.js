@@ -7,7 +7,7 @@ function asPositiveInteger(value, fallback) {
 
 export const environment = Object.freeze({
   apiBaseUrl: import.meta.env.VITE_API_BASE_URL || defaultApiBaseUrl,
-  apiTimeoutMs: asPositiveInteger(import.meta.env.VITE_API_TIMEOUT_MS, 15000),
+  apiTimeoutMs: asPositiveInteger(import.meta.env.VITE_API_TIMEOUT_MS, 30000),
   geocodingApiUrl:
     import.meta.env.VITE_GEOCODING_API_URL ||
     'https://geocoding-api.open-meteo.com/v1/search',

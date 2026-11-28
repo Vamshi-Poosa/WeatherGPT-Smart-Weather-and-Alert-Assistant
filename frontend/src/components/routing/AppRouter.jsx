@@ -1,4 +1,5 @@
-import { Navigate, Route, Routes } from 'react-router-dom'
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import { LoaderCircle } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import AppLayout from '../layout/AppLayout'
 import HomePage from '../../pages/HomePage'
@@ -12,13 +13,30 @@ import AlertsPage from '../../pages/AlertsPage'
 import SavedLocationsPage from '../../pages/SavedLocationsPage'
 import SettingsPage from '../../pages/SettingsPage'
 
+function AuthLoadingScreen() {
+  return (
+    <div className="auth-loading-screen" role="status" aria-live="polite">
+      <LoaderCircle className="spin" size={24} />
+      <span>Verifying your WeatherGPT session...</span>
+    </div>
+  )
+}
+
 function ProtectedServices() {
-  const { isAuthenticated } = useAuth()
-  return isAuthenticated ? <AppLayout /> : <Navigate to="/login" replace />
+  const { isAuthenticated, isAuthLoading } = useAuth()
+  const location = useLocation()
+
+  if (isAuthLoading) return <AuthLoadingScreen />
+  return isAuthenticated ? (
+    <AppLayout />
+  ) : (
+    <Navigate to="/login" replace state={{ from: location.pathname }} />
+  )
 }
 
 function PublicOnly({ children }) {
-  const { isAuthenticated } = useAuth()
+  const { isAuthenticated, isAuthLoading } = useAuth()
+  if (isAuthLoading) return <AuthLoadingScreen />
   return isAuthenticated ? <Navigate to="/app" replace /> : children
 }
 
